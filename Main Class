@@ -1,0 +1,233 @@
+package com.vedansh;
+
+import org.springframework.boot.*;
+import org.springframework.boot.autoconfigure.*;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+
+@SpringBootApplication
+@RestController
+public class VedanshApp {
+
+    static class App {
+        public String name, logo, features, link;
+    }
+
+    static List<App> apps = new ArrayList<>();
+
+    static boolean loggedIn = false;
+
+    public static void main(String[] args) {
+        SpringApplication.run(VedanshApp.class, args);
+    }
+
+    // 🏠 Homepage
+    @GetMapping("/")
+    public String home() {
+        return """
+<!DOCTYPE html>
+<html>
+<head>
+<title>Vedansh Mod Store</title>
+
+<style>
+body{background:#111;color:white;font-family:Arial;text-align:center;margin:0}
+header{background:#1db954;padding:15px;font-size:22px}
+
+#search{padding:10px;width:80%;border-radius:20px;border:none}
+
+.app{background:#222;margin:10px;padding:10px;border-radius:10px}
+
+#chatbot{
+ position:fixed;
+ bottom:20px;
+ right:20px;
+ width:250px;
+ background:#222;
+ border-radius:10px;
+ padding:10px;
+}
+#chatBody{height:120px;overflow:auto}
+
+#loginBox{
+ position:fixed;
+ top:20px;
+ right:20px;
+ background:#222;
+ padding:10px;
+ border-radius:10px;
+}
+</style>
+
+</head>
+
+<body>
+
+<header>🔥 Vedansh Mod Store 🔥</header>
+
+<!-- 🔐 Demo Login -->
+<div id="loginBox">
+  <h4>Login</h4>
+  <input id="user" placeholder="Username"><br>
+  <input id="pass" type="password" placeholder="Password"><br>
+  <button onclick="login()">Login</button>
+</div>
+
+<br>
+<input id="search" placeholder="Search apps or enter code..."
+onchange="check(this.value)">
+<br><br>
+
+<div id="apps"></div>
+
+<!-- 🤖 Chatbot -->
+<div id="chatbot">
+  <div>🤖 Vedansh AI</div>
+  <div id="chatBody"></div>
+  <input id="msg" placeholder="Type...">
+  <button onclick="send()">Send</button>
+</div>
+
+<script>
+
+// 👤 Demo login
+function login(){
+  if(user.value && pass.value){
+    window.loggedIn = true;
+    alert("Login Success 😎");
+    loginBox.style.display="none";
+  }else{
+    alert("Enter details ❌");
+  }
+}
+
+// 🔐 Admin access
+function check(val){
+ if(val==="0502"){
+   window.location="/admin";
+ }else{
+   search(val);
+ }
+}
+
+// 🔍 Search
+function search(q){
+ fetch("/search?q="+q)
+ .then(r=>r.json())
+ .then(data=>{
+   let html="";
+   data.forEach(a=>{
+     html+=`
+     <div class="app">
+       <h3>${a.name}</h3>
+       <img src="${a.logo}" width="80"><br>
+       <p>${a.features}</p>
+       <button onclick="download('${a.link}')">Download</button>
+     </div>`;
+   });
+   apps.innerHTML=html;
+ });
+}
+
+// 📥 Download check
+function download(link){
+  if(!window.loggedIn){
+    alert("Login required 😎");
+    return;
+  }
+  window.location = link;
+}
+
+// 🤖 Chatbot
+function send(){
+ fetch("/chat",{
+  method:"POST",
+  headers:{"Content-Type":"application/x-www-form-urlencoded"},
+  body:"msg="+msg.value+"&pass=0502"
+ })
+ .then(r=>r.text())
+ .then(d=>{
+   chatBody.innerHTML+="<p>"+d+"</p>";
+ });
+}
+
+</script>
+
+</body>
+</html>
+""";
+    }
+
+    // 🔐 Admin page
+    @GetMapping("/admin")
+    public String admin() {
+        return """
+<h2 style='color:white;background:#111;text-align:center'>
+Admin Upload 🔥
+</h2>
+
+<form method='post' action='/upload'>
+<input name='name' placeholder='App Name'><br>
+<input name='logo' placeholder='Logo URL'><br>
+<input name='features' placeholder='Features'><br>
+<input name='link' placeholder='Download Link'><br>
+<input name='pass' placeholder='Password'><br>
+<button>Upload</button>
+</form>
+""";
+    }
+
+    // 📤 Upload
+    @PostMapping("/upload")
+    public String upload(@RequestParam String name,
+                         @RequestParam String logo,
+                         @RequestParam String features,
+                         @RequestParam String link,
+                         @RequestParam String pass) {
+
+        if (!pass.equals("0502")) return "Wrong Password ❌";
+
+        App a = new App();
+        a.name = name;
+        a.logo = logo;
+        a.features = features;
+        a.link = link;
+
+        apps.add(a);
+
+        return "Uploaded 🔥 <br><a href='/'>Go Home</a>";
+    }
+
+    // 🔍 Search API
+    @GetMapping("/search")
+    public List<App> search(@RequestParam String q) {
+        return apps.stream()
+                .filter(a -> a.name.toLowerCase().contains(q.toLowerCase()))
+                .toList();
+    }
+
+    // 🤖 Chatbot Logic
+    @PostMapping("/chat")
+    public String chat(@RequestParam String msg,
+                       @RequestParam String pass) {
+
+        if (!pass.equals("0502")) return "Access Denied ❌";
+
+        msg = msg.toLowerCase();
+
+        if (msg.contains("date"))
+            return java.time.LocalDate.now().toString();
+
+        if (msg.contains("math"))
+            return "Math ka question likho 👍";
+
+        if (msg.contains("tum kaun ho"))
+            return "Main Vedansh AI hu 😎";
+
+        if (msg.contains("kisne banaya"))
+            return "Mujhe Vedansh ne banaya hai 🔥";
+
+        return "Samajh nahi aaya 😅";
+    }
+}
